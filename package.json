@@ -1,0 +1,14 @@
+{
+  "name": "ai-stream-chat-demo",
+  "version": "1.0.0",
+  "description": "AI流式聊天Web应用 | SSE+大模型API+密钥中转 | AI Agent入门作品集",
+  "main": "server.js",
+  "scripts": {
+    "dev": "node server.js"
+  },
+  "dependencies": {
+    "dotenv": "^16.4.5",
+    "express": "^4.19.2",
+    "undici": "^6.19.8"
+  }
+}
