@@ -212,13 +212,15 @@
   <!-- 顶部角色选择栏 -->
   <div class="header-bar">
     <label>AI角色切换：</label>
-    <select id="roleSelect">
-      <option value="code">代码纠错助手</option>
-      <option value="summary">文章总结助手</option>
-      <option value="office">职场文案改写助手</option>
-      <option value="yuzhi">公众号治愈文章助手</option>
-      <option value="ganwu">公众号感悟清醒文助手</option>
-    </select>
+   <select id="roleSelect">
+  <option value="code">代码纠错助手</option>
+  <option value="summary">文章总结助手</option>
+  <option value="office">职场文案改写助手</option>
+  <option value="yuzhi">公众号治愈文案</option>
+  <option value="ganwu">人生感悟文案</option>
+  <!-- 新增计算器工具角色 -->
+  <option value="calc">数学计算器（支持四则运算Function Calling）</option>
+</select>
     <span class="tip-text">💡 纯文本对话，AI自动解析Markdown格式</span>
   </div>
 
@@ -314,7 +316,10 @@
 
 不必追赶别人的节奏，心安安稳，已是最好的光景。
 【格式约束】精致标题+分段感悟正文+结尾升华小结，短句排版适配手机阅读。
-【边界】感悟接地气不空洞，不贩卖焦虑，不编造虚假大道理。`
+【边界】感悟接地气不空洞，不贩卖焦虑，不编造虚假大道理。`,
+calc: `【角色设定】专业数学计算助手，遇到任何加减乘除四则运算，必须调用math_calc工具，禁止自行心算估算结果。
+【任务指令】用户给出算式，自动拆分分步调用计算器工具，最后汇总清晰的计算过程与最终数值。
+【格式约束】使用Markdown排版，分步骤展示每一步运算，最终加粗结果。`
   };
 
   // ===================== 工具函数：创建消息DOM（区分AI/用户头像气泡） =====================
