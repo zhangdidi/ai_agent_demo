@@ -1,0 +1,58 @@
+# 依赖目录
+node_modules
+.pnp
+.pnp.js
+
+# 环境变量（核心：防止 API Key 提交 Git）
+.env
+.env.*
+!.env.example
+
+# Nuxt 构建产物
+.nuxt
+.nitro
+.output
+.data
+dist
+build
+.cache
+nuxt/.nuxt
+nuxt/.output
+
+# 运行日志 & 调试文件
+logs
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+
+# 编辑器配置
+.idea/
+.vscode/
+*.swp
+*.swo
+.DS_Store
+Thumbs.db
+*.bak
+*.tmp
+
+# 操作系统文件
+.DS_Store
+.DS_Store?
+._*
+.Spotlight-V100
+.Trashes
+ehthumbs.db
+Thumbs.db
+
+# 本地测试密钥、临时脚本
+test-key.js
+secret-config.js
+*.secret
+local-config.json
+
+# 缓存、上传临时文件
+tmp/
+temp/
+uploads/

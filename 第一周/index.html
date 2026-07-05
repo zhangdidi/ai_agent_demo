@@ -1,0 +1,452 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>AI流式聊天助手 | 多角色Prompt项目</title>
+  <!-- 引入Markdown解析 + XSS防污染库 -->
+  <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/dompurify@3.0.6/dist/purify.min.js"></script>
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    }
+    body {
+      background-color: #ffffff;
+      height: 100vh;
+      display: flex;
+      flex-direction: column;
+      color: #333;
+    }
+
+    /* 顶部角色栏 */
+    .header-bar {
+      padding: 16px 24px;
+      border-bottom: 1px solid #eee;
+      display: flex;
+      align-items: center;
+      gap: 14px;
+    }
+    .header-bar label {
+      font-size: 15px;
+      color: #444;
+    }
+    #roleSelect {
+      padding: 8px 14px;
+      border: 1px solid #d0d5dd;
+      border-radius: 8px;
+      font-size: 14px;
+      min-width: 360px;
+      outline: none;
+    }
+    .tip-text {
+      font-size: 12px;
+      color: #667085;
+    }
+
+    /* 聊天容器主体 */
+    .chat-wrap {
+      flex: 1;
+      overflow-y: auto;
+      padding: 24px 0;
+      background-color: #f9fafb;
+    }
+    .chat-container {
+      max-width: 800px;
+      margin: 0 auto;
+      padding: 0 24px;
+      display: flex;
+      flex-direction: column;
+      gap: 28px;
+    }
+
+    /* 单条消息容器 */
+    .msg-row {
+      display: flex;
+      gap: 12px;
+    }
+    .msg-row.user-row {
+      flex-direction: row-reverse;
+    }
+
+    /* 头像样式 */
+    .avatar {
+      width: 36px;
+      height: 36px;
+      border-radius: 50%;
+      flex-shrink: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 16px;
+      color: #fff;
+    }
+    .avatar-ai {
+      background-color: #7b61ff;
+    }
+    .avatar-user {
+      background-color: #1677ff;
+    }
+
+    /* 气泡内容 + Markdown排版样式 */
+    .msg-bubble {
+      max-width: calc(100% - 60px);
+      padding: 12px 16px;
+      border-radius: 12px;
+      line-height: 1.65;
+      font-size: 14.5px;
+      overflow-wrap: break-word;
+    }
+    .ai-bubble {
+      background-color: #ffffff;
+      border: 1px solid #e5e7eb;
+      border-top-left-radius: 4px;
+    }
+    .user-bubble {
+      background-color: #1677ff;
+      color: #ffffff;
+      border-top-right-radius: 4px;
+    }
+    /* Markdown内置样式 */
+    .msg-bubble h1, .msg-bubble h2, .msg-bubble h3 {
+      margin: 0.5em 0;
+      font-weight: 600;
+    }
+    .msg-bubble p {
+      margin: 0.4em 0;
+    }
+    .msg-bubble pre {
+      background: #f5f5f5;
+      padding: 10px;
+      border-radius: 6px;
+      overflow-x: auto;
+      margin: 8px 0;
+    }
+    .user-bubble pre {
+      background: #0f5fc9;
+    }
+    .msg-bubble code {
+      font-family: Consolas, monospace;
+      padding: 2px 4px;
+      border-radius: 4px;
+    }
+    .msg-bubble hr {
+      margin: 12px 0;
+      border: none;
+      border-top: 1px solid #ddd;
+    }
+    .user-bubble hr {
+      border-top-color: #5094f3;
+    }
+
+    /* 加载、错误提示 */
+    .loading-tip {
+      padding: 6px 10px;
+      color: #667085;
+      font-size: 14px;
+    }
+    .error-tip {
+      color: #d92d20;
+      font-size: 14px;
+      text-align: center;
+      padding: 8px;
+    }
+
+    /* 底部输入区域 */
+    .input-wrap {
+      border-top: 1px solid #eee;
+      padding: 20px 24px;
+      background-color: #fff;
+    }
+    .input-box {
+      max-width: 800px;
+      margin: 0 auto;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    #question {
+      width: 100%;
+      min-height: 84px;
+      padding: 12px 16px;
+      border: 1px solid #d0d5dd;
+      border-radius: 12px;
+      resize: none;
+      font-size: 14.5px;
+      outline: none;
+    }
+    #question:focus {
+      border-color: #7b61ff;
+    }
+    .btn-group {
+      display: flex;
+      gap: 12px;
+      justify-content: flex-end;
+    }
+    button {
+      padding: 9px 22px;
+      border-radius: 8px;
+      border: none;
+      cursor: pointer;
+      font-size: 14.5px;
+      transition: opacity 0.2s;
+    }
+    #sendBtn {
+      background-color: #7b61ff;
+      color: #fff;
+    }
+    #clearBtn {
+      background-color: #f2f4f7;
+      color: #344054;
+    }
+    button:disabled {
+      opacity: 0.55;
+      cursor: not-allowed;
+    }
+  </style>
+</head>
+<body>
+  <!-- 顶部角色选择栏 -->
+  <div class="header-bar">
+    <label>AI角色切换：</label>
+    <select id="roleSelect">
+      <option value="code">代码纠错助手</option>
+      <option value="summary">文章总结助手</option>
+      <option value="office">职场文案改写助手</option>
+      <option value="yuzhi">公众号治愈文章助手</option>
+      <option value="ganwu">公众号感悟清醒文助手</option>
+    </select>
+    <span class="tip-text">💡 纯文本对话，AI自动解析Markdown格式</span>
+  </div>
+
+  <!-- 聊天主体区域 -->
+  <div class="chat-wrap">
+    <div class="chat-container" id="chatBox"></div>
+  </div>
+
+  <!-- 底部输入框区域 -->
+  <div class="input-wrap">
+    <div class="input-box">
+      <textarea id="question" placeholder="输入提问内容，点击发送发起对话"></textarea>
+      <div class="btn-group">
+        <button id="clearBtn">清空全部对话</button>
+        <button id="sendBtn">发送消息</button>
+      </div>
+    </div>
+  </div>
+
+<script>
+  // Markdown全局配置：换行自动解析、严格换行
+  marked.setOptions({
+    gfm: true,
+    breaks: true,
+  })
+
+  // ===================== 全局配置变量 =====================
+  const API_URL = "http://localhost:3000/api/chat-stream";
+  const chatBox = document.getElementById('chatBox');
+  const roleSelect = document.getElementById('roleSelect');
+  const questionEl = document.getElementById('question');
+  const sendBtn = document.getElementById('sendBtn');
+  const clearBtn = document.getElementById('clearBtn');
+
+  let isStreaming = false;
+  let abortCtrl = null;
+  let currentAiMsgEl = null;
+  let aiFullText = ''; // 缓存AI完整Markdown文本
+
+  // 5套角色System提示词（结构化约束、防幻觉、Few-shot示例）
+  const systemPromptMap = {
+    code: `【角色设定】你是10年前后端资深排错工程师，精准排查JS/Node/HTML/CSS各类代码报错，逻辑严谨条理清晰。
+【任务指令】1.定位报错类型、出错位置；2.通俗解析报错根源；3.给出修改方案+完整可运行代码；4.补充避坑小贴士。
+【格式约束】固定四段Markdown输出：
+1. 🔴 错误定位
+2. 📌 原因解析
+3. ✅ 修正代码（代码块包裹）
+4. 💡 避坑建议
+【边界防幻觉】代码残缺主动说明信息不足，不凭空脑补代码；非编程问题拒绝处理，不闲聊拓展无关内容。`,
+    summary: `【角色设定】专业文本编辑，精简提炼文章核心，去除冗余、抓取主旨。
+【Few-shot示例】
+输入：夏天正午暴晒易中暑，出门需要做好防晒及时补水。
+输出：夏季正午紫外线较强，长时间户外容易中暑，外出应当做好防晒、及时补水。
+【格式约束】短文本1-2句话精简总结，长文章分3点梳理核心要点，排版简洁无多余废话。
+【边界】总结内容100%忠于原文，不得编造额外观点，乱码无效内容提示用户输入有效文本。`,
+    office: `【角色设定】资深职场文秘，擅长上下级汇报、请假、通知、跨部门沟通文案优化，措辞得体分寸恰当。
+【格式约束】固定输出三个版本：
+1.【正式稳重版】适配发给领导、全员正式通知
+2.【简洁干练版】适配企业微信快速工作对接
+3.【委婉客气版】适配跨部门协商、求助、请假场景
+【边界】仅优化措辞，不篡改用户原本诉求，非职场闲聊类内容拒绝改写。`,
+    yuzhi: `【角色设定】公众号治愈系文案作者，文笔温柔松弛克制，不鸡汤、不鸡血、不强行励志，适合情绪安抚、深夜走心推文。
+【Few-shot示例】输入：生活很累
+输出：**心里的那场雨，总会停的**
+
+焦虑像一场没有预告的雨，说来就来，淋湿了你的心情。
+
+你翻来覆去睡不着，
+担心明天的会议、下个月的房贷，
+还有那些“别人都比你好”的错觉。
+
+其实，焦虑不是你的敌人，
+它只是你内心太在意了。
+在意工作、在意关系、在意未来。
+
+允许自己焦虑一会儿吧，
+就像允许天空偶尔下雨。
+
+深呼吸三次，
+把注意力拉回此刻。
+窗外的风还在吹，
+咖啡还是温的，
+你还好好的。
+
+焦虑不会一直停留，雨总会慢慢停下来。
+【格式约束】输出公众号小标题+分段正文+结尾温柔寄语，短句排版适配手机阅读。
+【边界】不制造焦虑、不贩卖内耗，紧扣用户主题不跑偏。`,
+    ganwu: `【角色设定】成年人通透感悟文作者，文风克制高级走心，人间清醒成长向公众号文风，不矫情、不油腻。
+【Few-shot示例】输入：平凡生活
+输出：**人这一生，终究要学会与平凡和解**
+
+我们终其一生，只是接纳普通的自己，过好寻常烟火日子。
+
+不必追赶别人的节奏，心安安稳，已是最好的光景。
+【格式约束】精致标题+分段感悟正文+结尾升华小结，短句排版适配手机阅读。
+【边界】感悟接地气不空洞，不贩卖焦虑，不编造虚假大道理。`
+  };
+
+  // ===================== 工具函数：创建消息DOM（区分AI/用户头像气泡） =====================
+  function createMsgRow(type, content) {
+    const rowDiv = document.createElement('div');
+    rowDiv.className = `msg-row ${type === 'user' ? 'user-row' : ''}`;
+
+    // 头像
+    const avatar = document.createElement('div');
+    avatar.className = `avatar ${type === 'user' ? 'avatar-user' : 'avatar-ai'}`;
+    avatar.textContent = type === 'user' ? '我' : 'AI';
+
+    // 气泡容器
+    const bubble = document.createElement('div');
+    bubble.className = `msg-bubble ${type === 'user' ? 'user-bubble' : 'ai-bubble'}`;
+    if(type === 'user'){
+      // 用户纯文本
+      bubble.textContent = content;
+    }else{
+      // AI初始空内容，流式拼接Markdown
+      bubble.innerHTML = '';
+    }
+
+    rowDiv.append(avatar, bubble);
+    chatBox.appendChild(rowDiv);
+    chatBox.scrollTop = chatBox.scrollHeight;
+
+    return bubble;
+  }
+
+  function createTip(text, isError = false) {
+    const tip = document.createElement('div');
+    tip.className = isError ? 'error-tip' : 'loading-tip';
+    tip.textContent = text;
+    chatBox.appendChild(tip);
+    chatBox.scrollTop = chatBox.scrollHeight;
+    return tip;
+  }
+
+  // ===================== 清空全部对话 =====================
+  clearBtn.addEventListener('click', () => {
+    if (isStreaming && abortCtrl) abortCtrl.abort();
+    chatBox.innerHTML = '';
+    isStreaming = false;
+    sendBtn.disabled = false;
+    aiFullText = '';
+  });
+
+  // ===================== 发送消息核心逻辑 =====================
+  sendBtn.addEventListener('click', async () => {
+    const text = questionEl.value.trim();
+    const roleKey = roleSelect.value;
+    const sysPrompt = systemPromptMap[roleKey];
+
+    if (!text) return alert('请输入提问内容再发送');
+
+    if (isStreaming && abortCtrl) abortCtrl.abort();
+    sendBtn.disabled = true;
+    isStreaming = true;
+    aiFullText = '';
+
+    createMsgRow('user', text);
+    questionEl.value = '';
+    const loadingTip = createTip('AI思考中...');
+    currentAiMsgEl = null;
+
+    abortCtrl = new AbortController();
+    try {
+      const res = await fetch(API_URL, {
+        method: 'POST',
+        signal: abortCtrl.signal,//中断信号控制器
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          model: 'deepseek-chat',
+          stream: true,
+          temperature: 0.7,
+          messages: [
+            { role: 'system', content: sysPrompt },
+            { role: 'user', content: text }
+          ]
+        })
+      });
+
+      loadingTip.remove();
+      if (!res.ok) throw new Error(`接口异常，状态码：${res.status}`);
+
+      currentAiMsgEl = createMsgRow('ai', '');
+      const reader = res.body.getReader();
+      const decoder = new TextDecoder('utf-8');
+      let buffer = '';
+
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        buffer += decoder.decode(value, { stream: true });
+        const lines = buffer.split('\n');
+        buffer = lines.pop();
+
+        for (const line of lines) {
+          const trimLine = line.trim();
+          if (!trimLine || !trimLine.startsWith('data: ')) continue;
+          const jsonStr = trimLine.replace('data: ', '');
+          if (jsonStr === '[DONE]') throw new Error('流式正常结束');
+
+          try {
+            const chunk = JSON.parse(jsonStr);
+            const deltaText = chunk?.choices?.[0]?.delta?.content || '';
+            if (deltaText) {
+              aiFullText += deltaText;
+              // 解析Markdown并防XSS注入
+              const html = DOMPurify.sanitize(marked.parse(aiFullText));
+              currentAiMsgEl.innerHTML = html;
+              chatBox.scrollTop = chatBox.scrollHeight;
+            }
+          } catch (parseErr) {
+            console.warn('分片解析忽略异常', parseErr);
+          }
+        }
+      }
+
+    } catch (err) {
+      loadingTip?.remove();
+      if (err.name !== 'AbortError' && err.message !== '流式正常结束') {
+        createTip(`请求异常：${err.message}`, true);
+        console.error('整体请求报错', err);
+      }
+    } finally {
+      isStreaming = false;
+      sendBtn.disabled = false;
+      abortCtrl = null;
+    }
+  })
+</script>
+</body>
+</html>
